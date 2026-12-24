@@ -2083,7 +2083,19 @@ local function powNumber(self: AlyaNum, exp: number): AlyaNum
 					heptate = 0,
 				}, AlyaNum)
 			end
-			return fromExp1(resSign, math.log10(m) * exp)
+			local logR = math.log10(m) * exp
+			if logR < FLOAT64_LIMIT then
+				return fromExp1(resSign, logR)
+			end
+			return setmetatable({
+				sign = resSign,
+				multiplicand = math.log10(math.log10(m)) + math.log10(exp),
+				exponent = 2,
+				tetrate = 0,
+				pentate = 0,
+				hexate = 0,
+				heptate = 0,
+			}, AlyaNum)
 		elseif selfExp == 1 then
 			local m = self.multiplicand * exp
 			if m < FLOAT64_LIMIT then
@@ -2185,7 +2197,11 @@ local function rootNumber(self: AlyaNum, degree: number): AlyaNum
 	if degree == 0 then
 		return ONE
 	elseif degree < 1 then
-		return powNumber(self, 1 / degree)
+		local inv = 1 / degree
+		if inv < FLOAT64_LIMIT then
+			return powNumber(self, inv)
+		end
+		return pow(self, reciprocal(fromFiniteNumber(degree)))
 	end
 
 	if self.tetrate + self.pentate + self.hexate + self.heptate == 0 then
@@ -4227,7 +4243,11 @@ AlyaNum.fix = fix
 AlyaNum.add = function(self: AlyaNum, number: Number)
 	if type(self) == "number" then
 		if type(number) == "number" then
-			return newNumber(self + number)
+			local sum = self + number
+			if sum > -FLOAT64_LIMIT and sum < FLOAT64_LIMIT then
+				return fromFiniteNumber(sum)
+			end
+			return add(newNumber(self), newNumber(number))
 		end
 		return addNumber(number :: AlyaNum, self)
 	elseif type(number) == "number" then
@@ -4242,7 +4262,11 @@ end
 AlyaNum.sub = function(self: AlyaNum, number: Number)
 	if type(self) == "number" then
 		if type(number) == "number" then
-			return newNumber(self - number)
+			local diff = self - number
+			if diff > -FLOAT64_LIMIT and diff < FLOAT64_LIMIT then
+				return fromFiniteNumber(diff)
+			end
+			return subtract(newNumber(self), newNumber(number))
 		end
 		return subtract(newNumber(self), number :: AlyaNum)
 	elseif type(number) == "number" then
@@ -4257,7 +4281,11 @@ end
 AlyaNum.mul = function(self: AlyaNum, number: Number)
 	if type(self) == "number" then
 		if type(number) == "number" then
-			return newNumber(self * number)
+			local product = self * number
+			if product > -FLOAT64_LIMIT and product < FLOAT64_LIMIT then
+				return fromFiniteNumber(product)
+			end
+			return mul(newNumber(self), newNumber(number))
 		end
 		return mulNumber(number :: AlyaNum, self)
 	elseif type(number) == "number" then
@@ -4271,10 +4299,20 @@ end
 AlyaNum.div = function(self: AlyaNum, number: Number)
 	if type(self) == "number" then
 		if type(number) == "number" then
+			if not (self > -HUGE and self < HUGE) then
+				newNumber(self)
+			end
+			if not (number > -HUGE and number < HUGE) then
+				newNumber(number)
+			end
 			if number == 0 then
 				return ZERO
 			end
-			return newNumber(self / number)
+			local quotient = self / number
+			if quotient > -FLOAT64_LIMIT and quotient < FLOAT64_LIMIT then
+				return fromFiniteNumber(quotient)
+			end
+			return div(fromFiniteNumber(self), fromFiniteNumber(number))
 		end
 		return div(newNumber(self), number :: AlyaNum)
 	elseif type(number) == "number" then
@@ -4618,6 +4656,9 @@ end
 --- This is a fairly expensive operation.
 AlyaNum.lambertw = function(self: AlyaNum)
 	if type(self) == "number" then
+		if not (self > -HUGE and self < HUGE) then
+			newNumber(self)
+		end
 		return fromFiniteNumber(f_lambertw(self))
 	end
 	return lambertw(self)
