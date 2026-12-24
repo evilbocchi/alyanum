@@ -270,6 +270,29 @@ describe("Massive number correctness", function()
 					name = case.name,
 					run = function()
 						expect(value:root(2)):toEqual(value)
+						expect(value:sqrt()):toEqual(value)
+						expect(value:cbrt()):toEqual(value)
+						expect(value:unary():cbrt()):toEqual(value:unary())
+					end,
+				}
+			end
+			assertAll(checks)
+		end)
+
+		test("rounding and clamping: massive values remain integral and ordered", function()
+			local checks = {}
+			for index = 2, #cases do
+				local lower = cases[index - 1].value
+				local upper = cases[index].value
+				checks[#checks + 1] = {
+					name = cases[index].name,
+					run = function()
+						expect(upper:trunc()):toEqual(upper)
+						expect(upper:unary():trunc()):toEqual(upper:unary())
+						expect(lower:clamp(lower, upper)):toEqual(lower)
+						expect(upper:clamp(ZERO, lower)):toEqual(lower)
+						expect(lower:lerp(upper, 0)):toEqual(lower)
+						expect(lower:lerp(upper, 1)):toEqual(upper)
 					end,
 				}
 			end
@@ -302,6 +325,14 @@ describe("Massive number correctness", function()
 				expect(case.value:log10()):toEqual(case.logarithm)
 				expect(10 ^ case.value:log10()):toEqual(case.value)
 			end
+		end)
+
+		test("logarithms and exp: massive E-chain values round trip through exp and ln", function()
+			local value = AlyaNum.fromString("eee100")
+			local raised = value:exp()
+			expect(raised):toEqual(AlyaNum.fromString("eeee100"))
+			expect(raised:ln()):toEqual(value)
+			expect(raised:log2()):toEqual(value)
 		end)
 	end)
 

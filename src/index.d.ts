@@ -78,6 +78,18 @@ interface AlyaNum extends BaseAlyaNum {
      * @param number The degree of the root.
      */
     root(number: Number): AlyaNum;
+    /**
+     * Calculates the square root of this AlyaNum.
+     */
+    sqrt(): AlyaNum;
+    /**
+     * Calculates the cube root of this AlyaNum.
+     */
+    cbrt(): AlyaNum;
+    /**
+     * Returns e raised to the power of this AlyaNum.
+     */
+    exp(): AlyaNum;
 
     /**
      * Checks if this AlyaNum is exactly equal to the specified number.
@@ -143,6 +155,23 @@ interface AlyaNum extends BaseAlyaNum {
      * This operation is unsafe for numbers beyond 2^1024.
      */
     ceil(): AlyaNum;
+    /**
+     * Truncates the AlyaNum toward zero, dropping any fractional part.
+     * This operation is unsafe for numbers beyond 2^1024.
+     */
+    trunc(): AlyaNum;
+    /**
+     * Clamps this AlyaNum to the inclusive range [min, max].
+     * @param min Lower bound.
+     * @param max Upper bound.
+     */
+    clamp(min: Number, max: Number): AlyaNum;
+    /**
+     * Linearly interpolates from this AlyaNum to target by alpha.
+     * @param target Target value.
+     * @param alpha Interpolation factor.
+     */
+    lerp(target: Number, alpha: Number): AlyaNum;
     /**
      * Returns if the AlyaNum is an integer.
      * This operation is unsafe for numbers beyond 2^1024.
@@ -241,6 +270,14 @@ interface AlyaNum extends BaseAlyaNum {
      * Get the logarithm of the AlyaNum object with a base of 10.
      */
     log10(): AlyaNum | undefined;
+    /**
+     * Get the natural logarithm (base e) of the AlyaNum object.
+     */
+    ln(): AlyaNum;
+    /**
+     * Get the logarithm of the AlyaNum object with a base of 2.
+     */
+    log2(): AlyaNum;
     /**
      * Converts the AlyaNum object into a displayable string.
      *
@@ -392,6 +429,35 @@ interface AlyaNumConstructor {
      */
     ceil: (number: Number) => AlyaNum;
     /**
+     * Truncates the AlyaNum toward zero, dropping any fractional part.
+     * This operation is unsafe for numbers beyond 2^1024.
+     *
+     * @param number Number to truncate
+     * @returns Truncated AlyaNum
+     */
+    trunc: (number: Number) => AlyaNum;
+    /**
+     * Calculates the square root of the AlyaNum.
+     *
+     * @param number AlyaNum object
+     * @returns Square root of the AlyaNum object
+     */
+    sqrt: (number: Number) => AlyaNum;
+    /**
+     * Calculates the cube root of the AlyaNum.
+     *
+     * @param number AlyaNum object
+     * @returns Cube root of the AlyaNum object
+     */
+    cbrt: (number: Number) => AlyaNum;
+    /**
+     * Returns e raised to the power of the AlyaNum.
+     *
+     * @param number Exponent value
+     * @returns Resulting AlyaNum object
+     */
+    exp: (number: Number) => AlyaNum;
+    /**
      * Get the absolute value of the AlyaNum.
      *
      * @param number AlyaNum object
@@ -429,6 +495,20 @@ interface AlyaNumConstructor {
      * @returns Resulting AlyaNum object
      */
     log10: (number: Number) => AlyaNum | undefined;
+    /**
+     * Get the natural logarithm (base e) of the AlyaNum object.
+     *
+     * @param number AlyaNum object
+     * @returns Resulting AlyaNum object
+     */
+    ln: (number: Number) => AlyaNum;
+    /**
+     * Get the logarithm of the AlyaNum object with a base of 2.
+     *
+     * @param number AlyaNum object
+     * @returns Resulting AlyaNum object
+     */
+    log2: (number: Number) => AlyaNum;
     /**
      * Converts the AlyaNum object into a displayable string.
      *
@@ -520,6 +600,24 @@ interface AlyaNumConstructor {
      * @returns Smallest and largest AlyaNum object respectively
      */
     minmax: (number1: AlyaNum, number2: Number) => LuaTuple<[AlyaNum, AlyaNum]>;
+    /**
+     * Clamps an AlyaNum to the inclusive range [min, max].
+     *
+     * @param number Value to clamp
+     * @param min Lower bound
+     * @param max Upper bound
+     * @returns Clamped AlyaNum
+     */
+    clamp: (number: Number, min: Number, max: Number) => AlyaNum;
+    /**
+     * Linearly interpolates from start to target by alpha.
+     *
+     * @param start Starting value
+     * @param target Target value
+     * @param alpha Interpolation factor
+     * @returns Interpolated AlyaNum
+     */
+    lerp: (start: Number, target: Number, alpha: Number) => AlyaNum;
 
     /**
      * Converts strings formatted as *raw* scientific notation into an AlyaNum.
