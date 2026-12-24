@@ -61,7 +61,7 @@ local suffixes = {
 		"Teti",
 		"Pti",
 		"Hei",
-		"Hp",
+		"Hpi",
 		"Oci",
 		"Eni",
 		"Tra",
@@ -174,13 +174,30 @@ function fix(number: BaseAlyaNum): AlyaNum
 		number.hexate = 0
 		number.heptate = 0
 		return setmetatable(number, AlyaNum)
-	elseif math.sign(number.multiplicand) == -1 then
-		number.multiplicand = math.abs(number.multiplicand)
-		number.sign = -number.sign
+	elseif number.multiplicand < 0 then
+		if
+			number.exponent == 0
+			and number.tetrate == 0
+			and number.pentate == 0
+			and number.hexate == 0
+			and number.heptate == 0
+		then
+			number.multiplicand = math.abs(number.multiplicand)
+			number.sign = -number.sign
+		end
 	end
 	if number.multiplicand >= FLOAT64_SAFE_LIMIT then
 		number.multiplicand = math.log10(number.multiplicand)
 		number.exponent += 1
+	end
+
+	if number.multiplicand < LOG10_FLOAT64_SAFE_LIMIT and number.exponent > 0 then
+		number.multiplicand = math.pow(10, number.multiplicand)
+		number.exponent -= 1
+		if number.multiplicand < LOG10_FLOAT64_SAFE_LIMIT and number.exponent > 0 then -- do it twice for cherry on top(??)
+			number.multiplicand = math.pow(10, number.multiplicand)
+			number.exponent -= 1
+		end
 	end
 
 	if number.exponent == 0 then
@@ -194,15 +211,6 @@ function fix(number: BaseAlyaNum): AlyaNum
 			number.pentate = 0
 			number.hexate = 0
 			number.heptate = 0
-		end
-	end
-
-	if number.multiplicand < LOG10_FLOAT64_SAFE_LIMIT and number.exponent > 0 then
-		number.multiplicand = math.pow(10, number.multiplicand)
-		number.exponent -= 1
-		if number.multiplicand < LOG10_FLOAT64_SAFE_LIMIT and number.exponent > 0 then -- do it twice for cherry on top(??)
-			number.multiplicand = math.pow(10, number.multiplicand)
-			number.exponent -= 1
 		end
 	end
 
@@ -244,6 +252,8 @@ end
 function newNumber(number: number): AlyaNum
 	if number == HUGE or number == -HUGE then
 		error("cannot parse math.huge")
+	elseif number ~= number then
+		error("cannot parse NaN")
 	end
 
 	local sign = math.sign(number)
@@ -293,7 +303,6 @@ local ERECIPE = AlyaNum.new(math.exp(1 / math.exp(1)))
 
 local E308 = AlyaNum.new(1e308)
 local LAMBERTW_TOL = 1e-10
-local H_LAMBERTW_TOL = AlyaNum.new(LAMBERTW_TOL)
 local FACTORIAL_EXACT_LIMIT = AlyaNum.new(170)
 local FACTORIAL_CORRECTION_LIMIT = AlyaNum.new(1000000)
 local HALF = AlyaNum.new(0.5)
@@ -441,7 +450,7 @@ function add(self: AlyaNum, number: AlyaNum): AlyaNum
 	local adjMinMult = minAbsNum.exponent == 0 and math.log10(minAbsNum.multiplicand) or minAbsNum.multiplicand
 
 	-- both exponents are 1
-	if maxAbsNum.multiplicand - adjMinMult >= LOG10_FLOAT64_LIMIT then
+	if maxAbsNum.multiplicand - adjMinMult >= 17 then
 		return maxAbsNum
 	end
 
@@ -468,9 +477,15 @@ function add(self: AlyaNum, number: AlyaNum): AlyaNum
 	-- maxMult will always be higher than adjMinMult, so the resulting number is signed in maxSign
 
 	-- 10^(x+log(10^(y-x)-1)) = 10^x-10^y
+	local diff = maxMult - adjMinMult
+	local delta = diff * math.log(10)
+	local factor = if delta < 1e-6 then delta * (1 + delta / 2 + delta * delta / 6) else math.pow(10, diff) - 1
+	if factor <= 0 then
+		return ZERO
+	end
 	return fix({
 		sign = maxSign,
-		multiplicand = adjMinMult + math.log10(math.pow(10, maxMult - adjMinMult) - 1),
+		multiplicand = adjMinMult + math.log10(factor),
 		exponent = 1,
 		tetrate = 0,
 		pentate = 0,
@@ -541,14 +556,6 @@ function mul(self: AlyaNum, number: AlyaNum): AlyaNum
 		return self.sign == number.sign and maxNum or unary(maxNum) -- just dont bother
 	end
 
-	if self.exponent < 2 and number.exponent < 2 then
-		local reverted = (self.exponent == 1 and math.pow(10, self.multiplicand) or self.multiplicand)
-			* (number.exponent == 1 and math.pow(10, number.multiplicand) or number.multiplicand)
-		if reverted < FLOAT64_LIMIT then
-			return AlyaNum.new(self.sign * number.sign * reverted)
-		end
-	end
-
 	local result = mutablePow10(add(mutableLog10(abs(self)), mutableLog10(abs(number)))) -- 10^(log(x)+log(y)) = x*y
 	result.sign *= self.sign * number.sign
 	return result
@@ -592,15 +599,10 @@ function div(self: AlyaNum, number: AlyaNum): AlyaNum
 
 	local maxNum = absMax(abs(self), abs(number))
 	if absMoreThan(maxNum, MAX_MUL) then
-		return self.sign == number.sign and maxNum or unary(maxNum) -- just dont bother
-	end
-
-	if self.exponent < 2 and number.exponent < 2 then
-		local reverted = (self.exponent == 1 and math.pow(10, self.multiplicand) or self.multiplicand)
-			/ (number.exponent == 1 and math.pow(10, number.multiplicand) or number.multiplicand)
-		if reverted < FLOAT64_LIMIT then
-			return AlyaNum.new(self.sign * number.sign * reverted)
+		if absMoreThan(number, self) then
+			return ZERO
 		end
+		return self.sign == number.sign and maxNum or unary(maxNum) -- just dont bother
 	end
 
 	local result = mutablePow10(add(mutableLog10(abs(self)), mutableUnary(mutableLog10(abs(number))))) -- 10^(log(x)-log(y)) = x/y
@@ -630,14 +632,14 @@ function pow(self: AlyaNum, number: AlyaNum): AlyaNum
 		if math.fmod(number.multiplicand, 1) ~= 0 then
 			return ZERO
 		elseif math.fmod(number.multiplicand, 2) == 1 then
-			return mutableUnary(pow(abs(self), number))
+			return unary(pow(abs(self), number))
 		end
 		return pow(abs(self), number)
 	elseif self.sign == -1 and isInteger(number) then
 		if lessThan(mod(number, TWO), ONE) then
 			return pow(abs(self), number)
 		end
-		return mutableUnary(pow(abs(self), number))
+		return unary(pow(abs(self), number))
 	elseif self.sign <= 0 then -- produces imaginary numbers, not supported
 		return ZERO
 	end
@@ -662,8 +664,6 @@ function pow(self: AlyaNum, number: AlyaNum): AlyaNum
 		return max(self, number)
 	elseif equals(self, TEN) then
 		return pow10(number)
-	elseif lessThan(number, ONE) then
-		root(self, reciprocal(number))
 	end
 	return mutablePow10(mul(log10(self), number)) -- 10^(log(x)*y) = x^y
 end
@@ -704,7 +704,7 @@ function root(self: AlyaNum, number: AlyaNum): AlyaNum
 		return reciprocal(root(self, unary(number)))
 	elseif self.sign == -1 then
 		if isInteger(number) and equals(mod(number, TWO), ONE) then
-			return mutableUnary(root(abs(self), number))
+			return unary(root(abs(self), number))
 		end
 		return ZERO
 	elseif lessThan(number, ONE) then
@@ -754,9 +754,9 @@ function mod(self: AlyaNum, number: AlyaNum): AlyaNum
 	end
 	local absoluteNumber = abs(number)
 	if self.sign == -1 then
-		return mutableUnary(mod(abs(self), absoluteNumber))
+		return unary(mod(abs(self), absoluteNumber))
 	end
-	return add(self, mutableUnary(mul(floor(div(self, absoluteNumber)), absoluteNumber)))
+	return add(self, unary(mul(floor(div(self, absoluteNumber)), absoluteNumber)))
 end
 
 function mutableLog10(self: AlyaNum): AlyaNum
@@ -765,7 +765,20 @@ function mutableLog10(self: AlyaNum): AlyaNum
 	end
 
 	if self.exponent == 0 then
-		self.multiplicand = math.log10(self.multiplicand)
+		local value = math.log10(self.multiplicand)
+		if self.tetrate == 0 and self.pentate == 0 and self.hexate == 0 and self.heptate == 0 then
+			if value == 0 then
+				self.sign = 0
+				self.multiplicand = 0
+			elseif value < 0 then
+				self.sign = -1
+				self.multiplicand = -value
+			else
+				self.multiplicand = value
+			end
+		else
+			self.multiplicand = value
+		end
 	else
 		self.exponent -= 1
 	end
@@ -777,25 +790,24 @@ function log10(self: AlyaNum): AlyaNum
 	if self.sign <= 0 then
 		return ZERO
 	end
-	if
-		self.multiplicand == 1
-		and self.exponent == 0
-		and self.tetrate == 0
-		and self.pentate == 0
-		and self.hexate == 0
-		and self.heptate == 0
-	then
-		return ZERO
+	if self.exponent == 0 then
+		if self.tetrate == 0 and self.pentate == 0 and self.hexate == 0 and self.heptate == 0 then
+			if self.multiplicand == 1 then
+				return ZERO
+			end
+			return newNumber(math.log10(self.multiplicand))
+		end
+		return setmetatable({
+			sign = self.sign,
+			multiplicand = math.log10(self.multiplicand),
+			exponent = 0,
+			tetrate = self.tetrate,
+			pentate = self.pentate,
+			hexate = self.hexate,
+			heptate = self.heptate,
+		}, AlyaNum)
 	end
-	return setmetatable(self.exponent == 0 and {
-		sign = self.sign,
-		multiplicand = math.log10(self.multiplicand),
-		exponent = self.exponent,
-		tetrate = self.tetrate,
-		pentate = self.pentate,
-		hexate = self.hexate,
-		heptate = self.heptate,
-	} or {
+	return setmetatable({
 		sign = self.sign,
 		multiplicand = self.multiplicand,
 		exponent = self.exponent - 1, -- literally the only thing this module is good at
@@ -821,7 +833,7 @@ end
 --- This operation is unsafe for numbers beyond 2^1024.
 --- @returns AlyaNum
 function floor(self: AlyaNum): AlyaNum
-	if (self.sign == -1 and lessThan(self, -MAX_SAFE)) or moreThan(self, MAX_SAFE) then
+	if absMoreThan(self, MAX_SAFE) then
 		return self
 	end
 	return AlyaNum.new(math.floor(toNumber(self)))
@@ -831,7 +843,7 @@ end
 --- This operation is unsafe for numbers beyond 2^1024.
 --- @returns AlyaNum
 function round(self: AlyaNum): AlyaNum
-	if (self.sign == -1 and lessThan(self, -MAX_SAFE)) or moreThan(self, MAX_SAFE) then
+	if absMoreThan(self, MAX_SAFE) then
 		return self
 	end
 	return AlyaNum.new(math.floor(toNumber(self) + 0.5))
@@ -841,7 +853,7 @@ end
 --- This operation is unsafe for numbers beyond 2^1024.
 --- @returns AlyaNum
 function ceil(self: AlyaNum): AlyaNum
-	if (self.sign == -1 and lessThan(self, -MAX_SAFE)) or moreThan(self, MAX_SAFE) then
+	if absMoreThan(self, MAX_SAFE) then
 		return self
 	end
 	return AlyaNum.new(math.ceil(toNumber(self)))
@@ -896,7 +908,7 @@ end
 --- Returns 1/AlyaNum.
 --- @returns AlyaNum
 function reciprocal(self: AlyaNum): AlyaNum
-	if (self.sign == -1 and lessThan(self, -MAX_ALLOWED)) or moreThan(self, MAX_ALLOWED) then
+	if absMoreThan(self, MAX_ALLOWED) then
 		return ZERO
 	end
 	return div(ONE, self)
@@ -905,7 +917,9 @@ end
 function f_lambertw(z: number): number
 	local w: number
 	local wn: number
-	if z > 1.79e308 then
+	if z < -1 / math.exp(1) then
+		return 0
+	elseif z > 1.79e308 then
 		return z
 	elseif z == 0 then
 		return z
@@ -928,16 +942,9 @@ function f_lambertw(z: number): number
 end
 
 function Hlambertw(self: AlyaNum): AlyaNum
-	local wn: AlyaNum
-	local w = log(self, E)
-	for i = 1, 20 do
-		wn = div(add(mul(self, pow(E, unary(w))), mul(w, w)), add(w, ONE))
-		if lessThan(abs(add(wn, unary(w))), mul(H_LAMBERTW_TOL, abs(wn))) then
-			return wn
-		end
-		w = wn
-	end
-	return w
+	local lnSelf = log(self, E)
+	local lnLnSelf = log(lnSelf, E)
+	return add(subtract(lnSelf, lnLnSelf), div(lnLnSelf, lnSelf))
 end
 
 --- Returns the value of the AlyaNum after going through the Lambert W function.
@@ -1170,14 +1177,14 @@ function tetrate(self: AlyaNum, number: AlyaNum): AlyaNum
 		return maxNum
 	elseif moreThan(self, MAX_POW) or moreThan(number, MAX_SAFE) then -- use lambertw for approximation
 		if lessThan(self, ERECIPE) then
-			local nel = mutableUnary(log(self, E))
+			local nel = unary(log(self, E))
 			return div(lambertw(nel), nel)
 		end
 		local slogSelf = slog(self, TEN)
 		if slogSelf == nil then
 			error("slog failed to compute for tetrate")
 		end
-		local q = add(slogSelf, number)
+		local q = clone(add(slogSelf, number))
 		q.tetrate += 1
 		return fix(q)
 	end
@@ -1212,8 +1219,9 @@ function tetrate(self: AlyaNum, number: AlyaNum): AlyaNum
 	if count == 100 or lessThan(self, ERECIPE) then
 		floored = 0
 	end
-	result.exponent += floored
-	return fix(result)
+	local finalResult = clone(result)
+	finalResult.exponent += floored
+	return fix(finalResult)
 end
 
 --- Returns x^^^y, where ^^^ = pentation, and pentation is repeated tetration.
@@ -1248,14 +1256,14 @@ function pentate(self: AlyaNum, number: AlyaNum): AlyaNum
 		return maxNum
 	elseif moreThan(self, MAX_POW) or moreThan(number, MAX_SAFE) then
 		if lessThan(self, ERECIPE) then
-			local nel = mutableUnary(log(self, E))
+			local nel = unary(log(self, E))
 			return div(lambertw(nel), nel)
 		end
 		local slogSelf = slog(self, TEN)
 		if slogSelf == nil then
 			error("slog failed to compute for tetrate")
 		end
-		local q = add(slogSelf, number)
+		local q = clone(add(slogSelf, number))
 		q.tetrate = number.tetrate
 		q.pentate = number.pentate + 1
 		return fix(q)
@@ -1297,8 +1305,9 @@ function pentate(self: AlyaNum, number: AlyaNum): AlyaNum
 	if result == nil then
 		error("result is nil in pentate")
 	end
-	result.tetrate += floored
-	return fix(result)
+	local finalResult = clone(result)
+	finalResult.tetrate += floored
+	return fix(finalResult)
 end
 
 --- Returns x^^^^y, where ^^^^ = hexation, and hexation is repeated pentation.
@@ -1329,14 +1338,14 @@ function hexate(self: AlyaNum, number: AlyaNum): AlyaNum
 		return maxNum
 	elseif moreThan(self, MAX_POW) or moreThan(number, MAX_SAFE) then
 		if lessThan(self, ERECIPE) then
-			local nel = mutableUnary(log(self, E))
+			local nel = unary(log(self, E))
 			return div(lambertw(nel), nel)
 		end
 		local slogSelf = slog(self, TEN)
 		if slogSelf == nil then
 			error("slog failed to compute for hexate")
 		end
-		local q = add(slogSelf, number)
+		local q = clone(add(slogSelf, number))
 		q.tetrate = number.tetrate
 		q.pentate = number.pentate
 		q.hexate = number.hexate + 1
@@ -1379,8 +1388,9 @@ function hexate(self: AlyaNum, number: AlyaNum): AlyaNum
 	if result == nil then
 		error("result is nil in hexate")
 	end
-	result.pentate += floored
-	return fix(result)
+	local finalResult = clone(result)
+	finalResult.pentate += floored
+	return fix(finalResult)
 end
 
 --- Compares two numbers.
@@ -1498,8 +1508,22 @@ function absMinmax(self: AlyaNum, number: AlyaNum): (AlyaNum, AlyaNum)
 	end
 end
 
+function clone(self: AlyaNum): AlyaNum
+	return setmetatable({
+		sign = self.sign,
+		multiplicand = self.multiplicand,
+		exponent = self.exponent,
+		tetrate = self.tetrate,
+		pentate = self.pentate,
+		hexate = self.hexate,
+		heptate = self.heptate,
+	}, AlyaNum)
+end
+
 function mutableUnary(self: AlyaNum): AlyaNum
-	self.sign = -self.sign
+	if self.sign ~= 0 then
+		self.sign = -self.sign
+	end
 	return self
 end
 
@@ -1508,7 +1532,7 @@ end
 --- @returns AlyaNum
 function unary(self: AlyaNum): AlyaNum
 	return setmetatable({
-		sign = -self.sign,
+		sign = if self.sign == 0 then 0 else -self.sign,
 		multiplicand = self.multiplicand,
 		exponent = self.exponent,
 		tetrate = self.tetrate,
@@ -1523,7 +1547,7 @@ end
 --- @returns AlyaNum
 function abs(self: AlyaNum): AlyaNum
 	return setmetatable({
-		sign = 1,
+		sign = if self.sign == 0 then 0 else 1,
 		multiplicand = self.multiplicand,
 		exponent = self.exponent,
 		tetrate = self.tetrate,
@@ -1722,8 +1746,14 @@ function toSerika(self: AlyaNum): (number, number)
 		return 10, HUGE
 	end
 	if self.exponent == 0 then
-		exponent = math.floor(math.log10(self.multiplicand))
-		mantissa = (self.multiplicand / math.pow(10, exponent)) * self.sign
+		local logValue = math.log10(self.multiplicand)
+		exponent = math.floor(logValue)
+		local power = math.pow(10, exponent)
+		if power == 0 then
+			mantissa = math.pow(10, logValue - exponent) * self.sign
+		else
+			mantissa = (self.multiplicand / power) * self.sign
+		end
 	elseif self.exponent == 1 then
 		exponent = math.floor(self.multiplicand)
 		mantissa = math.pow(10, self.multiplicand - exponent) * self.sign
@@ -1824,11 +1854,19 @@ function serikaNumToSuffix(mantissa: number, exponent: number): string
 	if exponent < 3 then
 		return serikaNumEnforceDP(mantissa, exponent)
 	end
+	local remainder = exponent % 3
+	local scaled = mantissa * math.pow(10, remainder)
+	local rounded = if DECIMAL_POINTS <= 0 then math.round(scaled) else math.round(scaled * DP_OFFSET) / DP_OFFSET
+	if math.abs(rounded) >= 1000 then
+		mantissa = math.sign(rounded)
+		exponent = exponent - remainder + 3
+		rounded = mantissa
+	end
 	local suffix = exponent > 3002 and getTier2Suffix(exponent) or getTier1Suffix(exponent, true)
 	if suffix == nil then
 		return serikaNumToScientific(mantissa, exponent)
 	end
-	return serikaNumEnforceDP(mantissa, exponent % 3) .. suffix
+	return tostring(rounded) .. suffix
 end
 
 function numberToSuffix(number: number): string
@@ -1901,29 +1939,25 @@ end
 --- @param self AlyaNum
 --- @returns string
 function toEnt(self: AlyaNum): string
+	if self.sign == 0 then
+		return "0"
+	elseif self.sign == -1 then
+		return "-" .. toEnt(abs(self))
+	end
 	if self.heptate > 0 or self.hexate > 0 or self.pentate > 0 then
 		return toHyperE(self)
 	end
 
-	local multiplicand = self.multiplicand
 	if self.tetrate > 0 then
-		if
-			self.heptate > 0
-			or self.hexate > 0
-			or self.pentate > 0
-			or self.tetrate > 1
-			or multiplicand > 308
-			or self.exponent > 1
-		then
+		if self.tetrate > 1 or self.exponent > 1 or (self.exponent == 1 and self.multiplicand > 308) then
 			return toHyperE(self)
 		end
-		multiplicand = math.pow(10, multiplicand)
+		local towerHeight = if self.exponent == 1 then math.pow(10, self.multiplicand) else self.multiplicand
+		local wholeHeight = math.floor(towerHeight)
+		local top = math.pow(10, towerHeight - wholeHeight)
+		return "E(" .. numberToSuffix(wholeHeight) .. ")" .. numberToSuffix(top)
 	end
-	local part = "E(" .. numberToSuffix(self.exponent) .. ")"
-	if self.sign == -1 then
-		part = "-" .. part
-	end
-	return part .. numberToSuffix(self.multiplicand)
+	return "E(" .. numberToSuffix(self.exponent) .. ")" .. numberToSuffix(self.multiplicand)
 end
 
 --- Converts the AlyaNum into Hyper-E notation, Ex#a#b#c#d#e.
@@ -1940,19 +1974,31 @@ function toHyperE(self: AlyaNum): string
 	end
 	local suffixed = numberToSuffix(self.multiplicand)
 	local str = "E" .. (suffixed == nil and tostring(math.floor(self.multiplicand * DP_OFFSET) / DP_OFFSET) or suffixed)
-	if self.exponent > 0 then
+	local highestLevel = 0
+	if self.heptate > 0 then
+		highestLevel = 5
+	elseif self.hexate > 0 then
+		highestLevel = 4
+	elseif self.pentate > 0 then
+		highestLevel = 3
+	elseif self.tetrate > 0 then
+		highestLevel = 2
+	elseif self.exponent > 0 then
+		highestLevel = 1
+	end
+	if highestLevel >= 1 then
 		str ..= "#" .. numberToSuffix(self.exponent)
 	end
-	if self.tetrate > 0 then
+	if highestLevel >= 2 then
 		str ..= "#" .. numberToSuffix(self.tetrate + 1)
 	end
-	if self.pentate > 0 then
+	if highestLevel >= 3 then
 		str ..= "#" .. numberToSuffix(self.pentate + 1)
 	end
-	if self.hexate > 0 then
+	if highestLevel >= 4 then
 		str ..= "#" .. numberToSuffix(self.hexate + 1)
 	end
-	if self.heptate > 0 then
+	if highestLevel >= 5 then
 		str ..= "#" .. numberToSuffix(self.heptate + 1)
 	end
 	return str
@@ -2093,11 +2139,13 @@ local function parseNumberArray(value: string): { number }?
 	return values
 end
 
-function AlyaNum.fromString(str): AlyaNum
+function AlyaNum.fromString(str: string): AlyaNum
 	if str == "[0]" then
 		return ZERO
 	end
-	if (string.find(str, "e") or string.find(str, "E")) and not string.find(str, "%[") then
+	local isScientificOrEChain = string.match(str, "^[+-]?%d*%.?%d+[eE][+-]?%d*%.?%d+$") ~= nil
+		or string.match(str, "^[+-]?[eE]+[+-]?%d*%.?%d+$") ~= nil
+	if isScientificOrEChain then
 		local subs = string.split(string.gsub(str, "E", "e"), "e")
 		-- Fix problem with tetrate
 		if subs[1] == "" then
@@ -2138,13 +2186,25 @@ function AlyaNum.fromString(str): AlyaNum
 					})
 				end
 				local first = exponent + math.log10(mantissa)
+				if first < 0 then
+					local value = math.pow(10, first)
+					if value == 0 then
+						return ZERO
+					end
+					return fix({
+						sign = sign,
+						multiplicand = value,
+						exponent = 0,
+						tetrate = 0,
+						pentate = 0,
+						hexate = 0,
+						heptate = 0,
+					})
+				end
 				local second = 1
 				if first == 0 then
 					first = 1
 					second = 0
-				elseif first < 0 then
-					first = -first
-					sign = -sign
 				end
 				return fix({
 					sign = sign,
@@ -2275,9 +2335,6 @@ function AlyaNum.lbdecode(int: number): AlyaNum
 	int = math.abs(int)
 
 	local mode = math.floor(int / 1e16)
-	if mode >= 3 then
-		int -= 1
-	end
 	if mode == 0 then
 		return fix({
 			sign = sign,
@@ -2362,38 +2419,61 @@ function AlyaNum.lbdecode(int: number): AlyaNum
 			hexate = 0,
 			heptate = 0,
 		})
-	elseif mode == 9 then
+	elseif mode >= 9 and mode <= 12 then
 		local remainder = math.fmod(int, 1e16)
 		local arrows = 10 ^ (remainder / 6.26775e14) - 1
-		local arg1 = 10 ^ (math.fmod(arrows, 1) * 16)
-		return fix({
-			sign = sign,
-			multiplicand = 1,
-			exponent = math.floor(arg1),
-			tetrate = math.floor(arrows),
-			pentate = 0,
-			hexate = 0,
-			heptate = 0,
-		})
-	elseif mode == 10 then
-		local remainder = math.fmod(int, 1e16)
-		local arrows = 10 ^ (remainder / 6.26775e14) - 1
-		local arg1 = 10 ^ (math.fmod(arrows, 1) * 16)
-		return fix({
-			sign = sign,
-			multiplicand = 1,
-			exponent = 0,
-			tetrate = math.floor(arg1),
-			pentate = math.floor(arrows),
-			hexate = 0,
-			heptate = 0,
-		})
+		if math.abs(arrows - math.round(arrows)) < 1e-12 * math.max(1, arrows) then
+			arrows = math.round(arrows)
+		end
+		local main = math.floor(arrows)
+		local sub = math.min(FLOAT64_SAFE_LIMIT - 1, math.max(0, math.round(10 ^ (math.fmod(arrows, 1) * 16) - 1)))
+		if mode == 9 then
+			return fix({
+				sign = sign,
+				multiplicand = 1,
+				exponent = sub,
+				tetrate = main,
+				pentate = 0,
+				hexate = 0,
+				heptate = 0,
+			})
+		elseif mode == 10 then
+			return fix({
+				sign = sign,
+				multiplicand = 10,
+				exponent = 0,
+				tetrate = sub,
+				pentate = main,
+				hexate = 0,
+				heptate = 0,
+			})
+		elseif mode == 11 then
+			return fix({
+				sign = sign,
+				multiplicand = 10,
+				exponent = 0,
+				tetrate = 0,
+				pentate = sub,
+				hexate = main,
+				heptate = 0,
+			})
+		else
+			return fix({
+				sign = sign,
+				multiplicand = 10,
+				exponent = 0,
+				tetrate = 0,
+				pentate = 0,
+				hexate = sub,
+				heptate = main,
+			})
+		end
 	else
-		local zeros = mode - 9
+		local zeros = mode - 10
 		local remainder = math.fmod(int, 1e16)
 		local arrows = 10 ^ (remainder / 6.26775e14) - 1
 		local arg1 = FLOAT64_SAFE_LIMIT ^ (math.fmod(arrows, 1))
-		local xd = { 1, 0 }
+		local xd = { 10, 0 }
 		for i = 1, zeros do
 			table.insert(xd, 0)
 		end
@@ -2532,8 +2612,8 @@ end
 
 --- Get the logarithm of the AlyaNum object with the specified number base.
 --- @param number Base of the logarithm
-AlyaNum.log = function(self: AlyaNum, number: Number)
-	return log(self, AlyaNum.new(number))
+AlyaNum.log = function(self: Number, number: Number)
+	return log(AlyaNum.new(self), AlyaNum.new(number))
 end
 
 --- Rounds down the AlyaNum to the nearest integer.
@@ -2626,20 +2706,20 @@ end
 
 --- Returns the minimum value of two AlyaNum objects.
 --- @param number The number to compare against.
-AlyaNum.min = function(self: AlyaNum, number: Number)
-	return min(self, AlyaNum.new(number))
+AlyaNum.min = function(self: Number, number: Number)
+	return min(AlyaNum.new(self), AlyaNum.new(number))
 end
 
 --- Returns the maximum value of two AlyaNum objects.
 --- @param number The number to compare against.
-AlyaNum.max = function(self: AlyaNum, number: Number)
-	return max(self, AlyaNum.new(number))
+AlyaNum.max = function(self: Number, number: Number)
+	return max(AlyaNum.new(self), AlyaNum.new(number))
 end
 
 --- Returns the minimum and maximum value of two AlyaNum objects.
 --- @param number The number to compare against.
-AlyaNum.minmax = function(self: AlyaNum, number: Number)
-	return minmax(self, AlyaNum.new(number))
+AlyaNum.minmax = function(self: Number, number: Number)
+	return minmax(AlyaNum.new(self), AlyaNum.new(number))
 end
 
 --- Converts the AlyaNum object into a displayable string.
@@ -2748,7 +2828,7 @@ AlyaNum.unm = AlyaNum.unary
 AlyaNum.recip = AlyaNum.reciprocal
 
 --- Alias for AlyaNum.toNumber. Reverts the AlyaNum back to a primitive number.
-AlyaNum.revert = toNumber
+AlyaNum.revert = AlyaNum.toNumber
 
 --- Alias for AlyaNum.lbencode. Converts AlyaNum to a single primitive number for leaderboards.
 AlyaNum.toSingle = AlyaNum.lbencode
