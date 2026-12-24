@@ -1538,7 +1538,13 @@ local function scaleByFraction(number: AlyaNum, fraction: number): AlyaNum
 		return ZERO
 	elseif fraction == 1 then
 		return number
-	elseif number.exponent == 0 and number.tetrate == 0 and number.pentate == 0 and number.hexate == 0 and number.heptate == 0 then
+	elseif
+		number.exponent == 0
+		and number.tetrate == 0
+		and number.pentate == 0
+		and number.hexate == 0
+		and number.heptate == 0
+	then
 		return AlyaNum.new(number.sign * number.multiplicand * fraction)
 	end
 

@@ -7,8 +7,8 @@
       "devDependencies": {
         "@rbxts/compiler-types": "^3.0.0-types.0",
         "@rbxts/types": "^1",
-        "prettier": "^3.9.6",
-        "rkkit": "^0.1.1",
+        "prettier": "^3.10.3",
+        "rkkit": "^0.2.0",
         "roblox-ts": "^3.0.0",
         "typedoc": "^0.28.20",
         "typedoc-material-theme": "^1.4.1",
@@ -188,7 +188,7 @@
 
     "pkg-conf": ["pkg-conf@2.1.0", "", { "dependencies": { "find-up": "^2.0.0", "load-json-file": "^4.0.0" } }, "sha512-C+VUP+8jis7EsQZIhDYmS5qlNtjv2yP4SNtjXK9AP1ZcTRlnSfuumaTnRfYZnYgUUYVIKqL0fRvmUGDV2fmp6g=="],
 
-    "prettier": ["prettier@3.9.6", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-OpN0zzVdiaiAhxpuuj5efpIS4sY9j7bY6uR5mnj5yPzGkdkjNKSJeUThPb60Jw29QuAZgA4o+/iB49kFiaBX6g=="],
+    "prettier": ["prettier@3.10.3", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA=="],
 
     "punycode.js": ["punycode.js@2.3.1", "", {}, "sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA=="],
 
@@ -200,7 +200,7 @@
 
     "resolve": ["resolve@1.22.12", "", { "dependencies": { "es-errors": "^1.3.0", "is-core-module": "^2.16.1", "path-parse": "^1.0.7", "supports-preserve-symlinks-flag": "^1.0.0" }, "bin": { "resolve": "bin/resolve" } }, "sha512-TyeJ1zif53BPfHootBGwPRYT1RUt6oGWsaQr8UyZW/eAm9bKoijtvruSDEmZHm92CwS9nj7/fWttqPCgzep8CA=="],
 
-    "rkkit": ["rkkit@0.1.1", "", { "dependencies": { "@iarna/toml": "^2.2.5", "@types/signale": "^1.4.7", "adm-zip": "^0.6.0", "dotenv": "^17.4.2", "is-ci": "^4.1.0", "semver": "^7.8.5", "signale": "^1.4.0", "yargs": "^18.1.0" }, "bin": { "rk": "dist/clis/rk.js", "lune": "dist/clis/lune.js", "rojo": "dist/clis/rojo.js", "rkkit": "dist/clis/rk.js", "rokit": "dist/clis/rokit.js" } }, "sha512-OcVDYXoNhR9jsGPiIRegOjYkO2cybG+VQH2j40kNDi/7KXZxu5/wgQNDlPbfxbp7zZVyjIOk9rfZWXc0T4X8WQ=="],
+    "rkkit": ["rkkit@0.2.0", "", { "dependencies": { "@iarna/toml": "^2.2.5", "@types/signale": "^1.4.7", "adm-zip": "^0.6.0", "dotenv": "^17.4.2", "is-ci": "^4.1.0", "semver": "^7.8.5", "signale": "^1.4.0", "yargs": "^18.1.0" }, "bin": { "lune": "dist/clis/lune.js", "rk": "dist/clis/rk.js", "rkkit": "dist/clis/rk.js", "rojo": "dist/clis/rojo.js", "rokit": "dist/clis/rokit.js" } }, "sha512-aAkk4pO2tkJdg6Bc0QaMhpD03w445wP1aGPlkioacVrRfZqEwAUUsUNTF+oM0mgkdidScrRwyTpWWA+M89648g=="],
 
     "roblox-ts": ["roblox-ts@3.0.0", "", { "dependencies": { "@roblox-ts/luau-ast": "=2.0.0", "@roblox-ts/path-translator": "=1.1.0", "@roblox-ts/rojo-resolver": "=1.1.0", "chokidar": "^3.6.0", "fs-extra": "^11.2.0", "kleur": "^4.1.5", "resolve": "^1.22.6", "typescript": "=5.5.3", "yargs": "^17.7.2" }, "bin": { "rbxtsc": "out/CLI/cli.js" } }, "sha512-hwAC2frIFlLJOtHd6F+5opMEhBgfAMK9z5l1mP+bykLBbMO5cn1q5lIwhhXbeh9Pq07rlhF8uGHlmeRLPd/3AA=="],
 
