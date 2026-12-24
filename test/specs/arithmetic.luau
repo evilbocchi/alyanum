@@ -165,7 +165,8 @@ describe("Arithmetic", function()
 		end)
 
 		test("multiplication followed by division cancels", function()
-			expect(AlyaNum.new(12):mul(7):div(7)):toEqual(AlyaNum.new(12))
+			-- The product exceeds 308, so this also covers dividing plain values above the exponent limit.
+			expect(AlyaNum.new(84):mul(7):div(7)):toEqual(AlyaNum.new(84))
 		end)
 
 		test("division followed by multiplication cancels for exact quotients", function()
