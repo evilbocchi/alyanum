@@ -3,7 +3,7 @@ local harness = require("../harness")
 local describe = harness.describe
 local test = harness.test
 local expect = harness.expect
-type AlyaNumber = typeof(AlyaNum.new(0))
+type AlyaNum = typeof(AlyaNum.new(0))
 
 describe("Large numbers", function()
 	test("large: basic operations with googol", function()
@@ -92,7 +92,7 @@ describe("Massive number correctness", function()
 	local ONE = AlyaNum.new(1)
 	local NEG_ONE = AlyaNum.new(-1)
 
-	local function makeMassive(exponent, tetrate, pentate, hexate, heptate): AlyaNumber
+	local function makeMassive(exponent, tetrate, pentate, hexate, heptate): AlyaNum
 		return AlyaNum.new({
 			sign = 1,
 			multiplicand = 100,

@@ -5,10 +5,10 @@ local describe = harness.describe
 local test = harness.test
 local expect = harness.expect
 local expectClose = helpers.expectClose
-type AlyaNumber = typeof(AlyaNum.new(0))
+type AlyaNum = typeof(AlyaNum.new(0))
 
 describe("Leaderboard encoding", function()
-	local function makeNumber(multiplicand, exponent, tetrate, pentate, hexate, heptate): AlyaNumber
+	local function makeNumber(multiplicand, exponent, tetrate, pentate, hexate, heptate): AlyaNum
 		return AlyaNum.new({
 			sign = 1,
 			multiplicand = multiplicand,
@@ -20,7 +20,7 @@ describe("Leaderboard encoding", function()
 		})
 	end
 
-	local function getMode(number: AlyaNumber): number
+	local function getMode(number: AlyaNum): number
 		return math.floor(math.abs(number:toSingle()) / 1e16)
 	end
 
@@ -50,7 +50,7 @@ describe("Leaderboard encoding", function()
 		end)
 
 		test("toSingle: reaches every encoding mode", function()
-			local cases: { { number: AlyaNumber, mode: number } } = {
+			local cases: { { number: AlyaNum, mode: number } } = {
 				{ number = makeNumber(2, 0, 0, 0, 0, 0), mode = 0 },
 				{ number = makeNumber(2, 1, 0, 0, 0, 0), mode = 1 },
 				{ number = makeNumber(2, 2, 0, 0, 0, 0), mode = 2 },

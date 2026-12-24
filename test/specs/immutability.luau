@@ -3,10 +3,10 @@ local harness = require("../harness")
 local describe = harness.describe
 local test = harness.test
 local expect = harness.expect
-type AlyaNumber = typeof(AlyaNum.new(0))
+type AlyaNum = typeof(AlyaNum.new(0))
 
 describe("Immutability", function()
-	local function snapshot(value: AlyaNumber): AlyaNumber
+	local function snapshot(value: AlyaNum): AlyaNum
 		return AlyaNum.new({
 			sign = value.sign,
 			multiplicand = value.multiplicand,
@@ -18,7 +18,7 @@ describe("Immutability", function()
 		})
 	end
 
-	local function expectUnchanged(value: AlyaNumber, before: AlyaNumber)
+	local function expectUnchanged(value: AlyaNum, before: AlyaNum)
 		expect(value):toEqual(before)
 	end
 
