@@ -1,6 +1,21 @@
 --!nocheck
 local harness = require("./test/harness")
 
-require("./test/tests")
+require("./test/specs/construction")
+require("./test/specs/random")
+require("./test/specs/arithmetic")
+require("./test/specs/powers")
+require("./test/specs/logarithms")
+require("./test/specs/hyperoperations")
+require("./test/specs/special-functions")
+require("./test/specs/comparison")
+require("./test/specs/rounding")
+require("./test/specs/conversion")
+require("./test/specs/formatting")
+require("./test/specs/leaderboard")
+require("./test/specs/constants")
+require("./test/specs/massive")
+require("./test/specs/immutability")
+require("./test/specs/regressions")
 
 harness.run()
